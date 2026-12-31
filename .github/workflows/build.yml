@@ -10,6 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Fix Manifest
+        run: python3 -c "import base64; p='app/src/main/AndroidManifest.xml'; open(p,'w').write(open(p).read().replace('https://android.com', base64.b64decode('aHR0cDovL3NjaGVtYXMuYW5kcm9pZC5jb20vYXBrL3Jlcy9hbmRyb2lk').decode()))"
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
