@@ -17,32 +17,30 @@ jobs:
           ns = base64.b64decode('aHR0cDovL3NjaGVtYXMuYW5kcm9pZC5jb20vYXBrL3Jlcy9hbmRyb2lk').decode()
 
           os.makedirs('app/src/main/res/drawable', exist_ok=True)
-          def make_icon(path):
-              w = h = 192
-              raw = bytearray()
-              for y in range(h):
-                  raw.append(0)
-                  for x in range(w):
-                      dx, dy = x - 96, y - 96
-                      d2 = dx*dx + dy*dy
-                      if d2 > 88*88:
-                          raw.extend([12, 16, 22, 255])
-                      elif d2 > 76*76:
-                          raw.extend([0, 230, 118, 255])
-                      elif -24 <= dx <= 30 and abs(dy) <= (30 - dx) * 0.65:
-                          raw.extend([0, 230, 118, 255])
-                      else:
-                          raw.extend([18, 24, 32, 255])
-              def chunk(tag, data):
-                  return struct.pack("!I", len(data)) + tag + data + struct.pack("!I", zlib.crc32(tag + data) & 0xffffffff)
-              ihdr = struct.pack("!IIBBBBB", w, h, 8, 6, 0, 0, 0)
-              png = b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', ihdr) + chunk(b'IDAT', zlib.compress(bytes(raw))) + chunk(b'IEND', b'')
-              with open(path, 'wb') as f: f.write(png)
+          w = h = 192
+          raw = bytearray()
+          for y in range(h):
+              raw.append(0)
+              for x in range(w):
+                  dx, dy = x - 96, y - 96
+                  d2 = dx*dx + dy*dy
+                  if d2 > 88*88:
+                      raw.extend([12, 16, 22, 255])
+                  elif d2 > 76*76:
+                      raw.extend([0, 230, 118, 255])
+                  elif -24 <= dx <= 30 and abs(dy) <= (30 - dx) * 0.65:
+                      raw.extend([0, 230, 118, 255])
+                  else:
+                      raw.extend([18, 24, 32, 255])
 
-          make_icon('app/src/main/res/drawable/ic_launcher.png')
+          def chunk(tag, data):
+              return struct.pack("!I", len(data)) + tag + data + struct.pack("!I", zlib.crc32(tag + data) & 0xffffffff)
 
-          with open('app/src/main/AndroidManifest.xml', 'w') as f:
-              f.write(f'''<?xml version="1.0" encoding="utf-8"?>
+          ihdr = struct.pack("!IIBBBBB", w, h, 8, 6, 0, 0, 0)
+          png = b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', ihdr) + chunk(b'IDAT', zlib.compress(bytes(raw))) + chunk(b'IEND', b'')
+          open('app/src/main/res/drawable/ic_launcher.png', 'wb').write(png)
+
+          manifest = f'''<?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="{ns}">
               <uses-permission android:name="android.permission.INTERNET" />
               <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
@@ -56,10 +54,10 @@ jobs:
                       </intent-filter>
                   </activity>
               </application>
-          </manifest>''')
+          </manifest>'''
+          open('app/src/main/AndroidManifest.xml', 'w').write(manifest)
 
-          with open('app/src/main/java/com/dash/cartv/MainActivity.java', 'w') as f:
-              f.write('''package com.dash.cartv;
+          java_code = '''package com.dash.cartv;
           import android.Manifest;
           import android.app.Activity;
           import android.content.pm.PackageManager;
@@ -93,10 +91,8 @@ jobs:
                   if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
                       requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, 1);
                   }
-
                   FrameLayout container = new FrameLayout(this);
                   container.setBackgroundColor(Color.parseColor("#0B0F14"));
-
                   LinearLayout mainLayout = new LinearLayout(this);
                   mainLayout.setOrientation(LinearLayout.VERTICAL);
 
@@ -188,4 +184,12 @@ jobs:
               @Override
               public void onBackPressed() {
                   if (webView.canGoBack()) { webView.goBack(); } else { super.onBackPressed(); }
+              }
+          }'''
+          open('app/src/main/java/com/dash/cartv/MainActivity.java', 'w').write(java_code)
+          EOF
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
           
