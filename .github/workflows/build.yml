@@ -10,186 +10,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Upgrade UI and Icon
-        run: |
-          python3 - << 'EOF'
-          import os, base64, zlib, struct
-          ns = base64.b64decode('aHR0cDovL3NjaGVtYXMuYW5kcm9pZC5jb20vYXBrL3Jlcy9hbmRyb2lk').decode()
-
-          os.makedirs('app/src/main/res/drawable', exist_ok=True)
-          w = h = 192
-          raw = bytearray()
-          for y in range(h):
-              raw.append(0)
-              for x in range(w):
-                  dx, dy = x - 96, y - 96
-                  d2 = dx*dx + dy*dy
-                  if d2 > 88*88:
-                      raw.extend([12, 16, 22, 255])
-                  elif d2 > 76*76:
-                      raw.extend([0, 230, 118, 255])
-                  elif -24 <= dx <= 30 and abs(dy) <= (30 - dx) * 0.65:
-                      raw.extend([0, 230, 118, 255])
-                  else:
-                      raw.extend([18, 24, 32, 255])
-
-          def chunk(tag, data):
-              return struct.pack("!I", len(data)) + tag + data + struct.pack("!I", zlib.crc32(tag + data) & 0xffffffff)
-
-          ihdr = struct.pack("!IIBBBBB", w, h, 8, 6, 0, 0, 0)
-          png = b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', ihdr) + chunk(b'IDAT', zlib.compress(bytes(raw))) + chunk(b'IEND', b'')
-          open('app/src/main/res/drawable/ic_launcher.png', 'wb').write(png)
-
-          manifest = f'''<?xml version="1.0" encoding="utf-8"?>
-          <manifest xmlns:android="{ns}">
-              <uses-permission android:name="android.permission.INTERNET" />
-              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-              <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-              <application android:label="Dash Car Tv" android:icon="@drawable/ic_launcher" android:usesCleartextTraffic="true" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
-                  <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
-                  <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden">
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN" />
-                          <category android:name="android.intent.category.LAUNCHER" />
-                      </intent-filter>
-                  </activity>
-              </application>
-          </manifest>'''
-          open('app/src/main/AndroidManifest.xml', 'w').write(manifest)
-
-          java_code = '''package com.dash.cartv;
-          import android.Manifest;
-          import android.app.Activity;
-          import android.content.pm.PackageManager;
-          import android.graphics.Color;
-          import android.graphics.Typeface;
-          import android.graphics.drawable.GradientDrawable;
-          import android.os.Bundle;
-          import android.view.Gravity;
-          import android.view.View;
-          import android.webkit.GeolocationPermissions;
-          import android.webkit.WebChromeClient;
-          import android.webkit.WebSettings;
-          import android.webkit.WebView;
-          import android.webkit.WebViewClient;
-          import android.widget.FrameLayout;
-          import android.widget.LinearLayout;
-          import android.widget.TextView;
-
-          public class MainActivity extends Activity {
-              private WebView webView;
-              private LinearLayout navBar;
-              private TextView btnShowBar;
-              private static final String P = "https://";
-              private static final String URL_COCKPIT = P + "anshyadavclussterworkdev" + ".netlify.app/";
-              private static final String URL_YOUTUBE = P + "m.youtube" + ".com";
-              private static final String URL_BROWSER = P + "www.google" + ".com";
-
-              @Override
-              protected void onCreate(Bundle savedInstanceState) {
-                  super.onCreate(savedInstanceState);
-                  if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-                      requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, 1);
-                  }
-                  FrameLayout container = new FrameLayout(this);
-                  container.setBackgroundColor(Color.parseColor("#0B0F14"));
-                  LinearLayout mainLayout = new LinearLayout(this);
-                  mainLayout.setOrientation(LinearLayout.VERTICAL);
-
-                  navBar = new LinearLayout(this);
-                  navBar.setOrientation(LinearLayout.HORIZONTAL);
-                  navBar.setBackgroundColor(Color.parseColor("#121820"));
-                  navBar.setPadding(16, 12, 16, 12);
-                  navBar.setGravity(Gravity.CENTER_VERTICAL);
-
-                  TextView btnCockpit = createPill("Cockpit", "#00C853", "#0A2E1A");
-                  TextView btnYoutube = createPill("YouTube", "#FF1744", "#2E0A12");
-                  TextView btnBrowser = createPill("Browser", "#2979FF", "#0A1B33");
-                  TextView btnBack = createPill("Back", "#B0BEC5", "#1E2732");
-                  TextView btnHide = createPill("Full", "#FFD600", "#2B2608");
-
-                  navBar.addView(btnCockpit);
-                  navBar.addView(btnYoutube);
-                  navBar.addView(btnBrowser);
-                  navBar.addView(btnBack);
-                  navBar.addView(btnHide);
-
-                  webView = new WebView(this);
-                  WebSettings settings = webView.getSettings();
-                  settings.setJavaScriptEnabled(true);
-                  settings.setDomStorageEnabled(true);
-                  settings.setGeolocationEnabled(true);
-                  settings.setMediaPlaybackRequiresUserGesture(false);
-                  settings.setUserAgentString("Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36");
-
-                  webView.setWebViewClient(new WebViewClient());
-                  webView.setWebChromeClient(new WebChromeClient() {
-                      @Override
-                      public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
-                          callback.invoke(origin, true, false);
-                      }
-                  });
-
-                  mainLayout.addView(navBar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-                  mainLayout.addView(webView, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1.0f));
-                  container.addView(mainLayout);
-
-                  btnShowBar = new TextView(this);
-                  btnShowBar.setText("Menu");
-                  btnShowBar.setTextColor(Color.WHITE);
-                  btnShowBar.setTextSize(12f);
-                  btnShowBar.setTypeface(null, Typeface.BOLD);
-                  btnShowBar.setPadding(24, 10, 24, 10);
-                  GradientDrawable fabBg = new GradientDrawable();
-                  fabBg.setColor(Color.parseColor("#CC121820"));
-                  fabBg.setCornerRadius(40f);
-                  fabBg.setStroke(2, Color.parseColor("#00E676"));
-                  btnShowBar.setBackground(fabBg);
-                  btnShowBar.setVisibility(View.GONE);
-                  FrameLayout.LayoutParams fabParams = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
-                  fabParams.gravity = Gravity.TOP | Gravity.END;
-                  fabParams.setMargins(0, 16, 16, 0);
-                  container.addView(btnShowBar, fabParams);
-
-                  btnCockpit.setOnClickListener(v -> webView.loadUrl(URL_COCKPIT));
-                  btnYoutube.setOnClickListener(v -> webView.loadUrl(URL_YOUTUBE));
-                  btnBrowser.setOnClickListener(v -> webView.loadUrl(URL_BROWSER));
-                  btnBack.setOnClickListener(v -> { if (webView.canGoBack()) webView.goBack(); });
-                  btnHide.setOnClickListener(v -> { navBar.setVisibility(View.GONE); btnShowBar.setVisibility(View.VISIBLE); });
-                  btnShowBar.setOnClickListener(v -> { navBar.setVisibility(View.VISIBLE); btnShowBar.setVisibility(View.GONE); });
-
-                  setContentView(container);
-                  webView.loadUrl(URL_COCKPIT);
-              }
-
-              private TextView createPill(String text, String strokeHex, String fillHex) {
-                  TextView tv = new TextView(this);
-                  tv.setText(text);
-                  tv.setTextColor(Color.WHITE);
-                  tv.setTextSize(13f);
-                  tv.setTypeface(null, Typeface.BOLD);
-                  tv.setGravity(Gravity.CENTER);
-                  tv.setPadding(12, 18, 12, 18);
-                  GradientDrawable gd = new GradientDrawable();
-                  gd.setColor(Color.parseColor(fillHex));
-                  gd.setCornerRadius(36f);
-                  gd.setStroke(3, Color.parseColor(strokeHex));
-                  tv.setBackground(gd);
-                  LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.0f);
-                  params.setMargins(6, 0, 6, 0);
-                  tv.setLayoutParams(params);
-                  return tv;
-              }
-
-              @Override
-              public void onBackPressed() {
-                  if (webView.canGoBack()) { webView.goBack(); } else { super.onBackPressed(); }
-              }
-          }'''
-          open('app/src/main/java/com/dash/cartv/MainActivity.java', 'w').write(java_code)
-          EOF
+      - name: Make Icon and Manifest
+        run: python3 -c "import os,base64,zlib,struct; ns=base64.b64decode('aHR0cDovL3NjaGVtYXMuYW5kcm9pZC5jb20vYXBrL3Jlcy9hbmRyb2lk').decode(); os.makedirs('app/src/main/res/drawable',exist_ok=True); w=h=192; raw=bytearray(); [raw.extend([0]+[c for x in range(w) for c in ([12,16,22,255] if (x-96)**2+(y-96)**2>88**2 else [0,230,118,255] if (x-96)**2+(y-96)**2>76**2 or (-24<=x-96<=30 and abs(y-96)<=(30-(x-96))*0.65) else [18,24,32,255])]) for y in range(h)]; ch=lambda t,d:struct.pack('!I',len(d))+t+d+struct.pack('!I',zlib.crc32(t+d)&0xffffffff); open('app/src/main/res/drawable/ic_launcher.png','wb').write(b'\x89PNG\r\n\x1a\n'+ch(b'IHDR',struct.pack('!IIBBBBB',w,h,8,6,0,0,0))+ch(b'IDAT',zlib.compress(bytes(raw)))+ch(b'IEND',b'')); open('app/src/main/AndroidManifest.xml','w').write(f'<?xml version=\"1.0\" encoding=\"utf-8\"?><manifest xmlns:android=\"{ns}\"><uses-permission android:name=\"android.permission.INTERNET\" /><uses-permission android:name=\"android.permission.ACCESS_FINE_LOCATION\" /><uses-permission android:name=\"android.permission.ACCESS_COARSE_LOCATION\" /><application android:label=\"Dash Car Tv\" android:icon=\"@drawable/ic_launcher\" android:usesCleartextTraffic=\"true\" android:theme=\"@android:style/Theme.Black.NoTitleBar.Fullscreen\"><meta-data android:name=\"com.google.android.gms.car.application\" android:resource=\"@xml/automotive_app_desc\" /><activity android:name=\".MainActivity\" android:exported=\"true\" android:configChanges=\"orientation|screenSize|keyboardHidden\"><intent-filter><action android:name=\"android.intent.action.MAIN\" /><category android:name=\"android.intent.category.LAUNCHER\" /></intent-filter></activity></application></manifest>')"
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           java-version: '17'
+          distribution: 'temurin'
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.2'
+      - name: Build Debug APK
+        run: gradle assembleDebug
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: DashCarTv-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
           
