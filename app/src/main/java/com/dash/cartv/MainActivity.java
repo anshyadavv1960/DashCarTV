@@ -9,38 +9,36 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
+import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
-import android.webkit.GeolocationPermissions;
-import android.webkit.WebChromeClient;
-import android.webkit.WebSettings;
-import android.webkit.WebView;
-import android.webkit.WebViewClient;
-import android.widget.EditText;
-import android.widget.FrameLayout;
-import android.widget.GridLayout;
-import android.widget.LinearLayout;
-import android.widget.TextView;
+import android.webkit.*;
+import android.widget.*;
 
 public class MainActivity extends Activity {
     WebView web;
-    LinearLayout hub, topBar;
-    TextView showBtn;
+    LinearLayout hub, topBar, safetyOverlay;
+    TextView showBtn, favTitle;
+    FrameLayout root, fullVideoContainer;
+    View customView;
+    WebChromeClient.CustomViewCallback customCallback;
+    boolean soundOnly = false;
     String p = "https://";
 
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, 1);
 
-        FrameLayout root = new FrameLayout(this);
-        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{Color.parseColor("#4A1216"), Color.parseColor("#180A0D"), Color.parseColor("#0D0D10")}));
+        root = new FrameLayout(this);
+        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{Color.parseColor("#3D0E12"), Color.parseColor("#14080B"), Color.parseColor("#0A0A0D")}));
 
         LinearLayout mainCol = new LinearLayout(this);
         mainCol.setOrientation(LinearLayout.VERTICAL);
 
         topBar = new LinearLayout(this);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
-        topBar.setPadding(20, 16, 20, 16);
+        topBar.setPadding(20, 14, 20, 14);
 
         TextView btnBrowser = topPill("Browser", true);
         TextView btnCluster = topPill("Cluster", false);
@@ -54,7 +52,7 @@ public class MainActivity extends Activity {
         search.setImeOptions(EditorInfo.IME_ACTION_GO);
         search.setPadding(30, 14, 30, 14);
         GradientDrawable sb = new GradientDrawable();
-        sb.setColor(Color.parseColor("#33FFFFFF"));
+        sb.setColor(Color.parseColor("#2EFFFFFF"));
         sb.setCornerRadius(50f);
         search.setBackground(sb);
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, -2, 1f);
@@ -66,28 +64,28 @@ public class MainActivity extends Activity {
 
         hub = new LinearLayout(this);
         hub.setOrientation(LinearLayout.VERTICAL);
-        hub.setPadding(32, 18, 32, 20);
+        hub.setPadding(32, 16, 32, 20);
 
-        TextView favTitle = new TextView(this);
+        favTitle = new TextView(this);
         favTitle.setText("Favorites");
         favTitle.setTextColor(Color.WHITE);
         favTitle.setTextSize(18f);
         favTitle.setTypeface(null, Typeface.BOLD);
-        favTitle.setPadding(8, 0, 0, 20);
+        favTitle.setPadding(8, 0, 0, 18);
         hub.addView(favTitle);
 
         GridLayout grid = new GridLayout(this);
         grid.setColumnCount(4);
 
         String[][] favs = {
-            {"YouTube", "YT", "#FF0000", p + "m.youtube" + ".com"},
-            {"Google", "G", "#4285F4", p + "www.google" + ".com"},
-            {"Cluster", "CP", "#00C853", p + "anshyadavclussterworkdev" + ".netlify.app/"},
-            {"Netflix", "N", "#E50914", p + "www.netflix" + ".com"},
-            {"Prime", "PV", "#00A8E1", p + "www.primevideo" + ".com"},
-            {"Hotstar", "HS", "#141B29", p + "www.hotstar" + ".com"},
-            {"Spotify", "SP", "#1DB954", p + "open.spotify" + ".com"},
-            {"Maps", "MP", "#34A853", p + "maps.google" + ".com"}
+            {"YouTube", "YT", p + "m.youtube" + ".com"},
+            {"Google", "G", p + "www.google" + ".com"},
+            {"Cluster", "CP", p + "anshyadavclussterworkdev" + ".netlify.app/"},
+            {"Netflix", "N", p + "www.netflix" + ".com"},
+            {"Prime", "PV", p + "www.primevideo" + ".com"},
+            {"Hotstar", "HS", p + "www.hotstar" + ".com"},
+            {"Spotify", "SP", p + "open.spotify" + ".com"},
+            {"Maps", "MP", p + "maps.google" + ".com"}
         };
 
         for (String[] f : favs) {
@@ -96,18 +94,8 @@ public class MainActivity extends Activity {
             item.setGravity(Gravity.CENTER);
             item.setPadding(8, 12, 8, 12);
 
-            TextView icon = new TextView(this);
-            icon.setText(f[1]);
-            icon.setTextColor(Color.WHITE);
-            icon.setTextSize(19f);
-            icon.setTypeface(null, Typeface.BOLD);
-            icon.setGravity(Gravity.CENTER);
-            GradientDrawable ib = new GradientDrawable();
-            ib.setColor(Color.parseColor(f[2]));
-            ib.setCornerRadius(32f);
-            ib.setStroke(3, Color.parseColor("#44FFFFFF"));
-            icon.setBackground(ib);
-            item.addView(icon, new LinearLayout.LayoutParams(130, 130));
+            FavIcons icon = new FavIcons(this, f[1]);
+            item.addView(icon, new LinearLayout.LayoutParams(132, 132));
 
             TextView lbl = new TextView(this);
             lbl.setText(f[0]);
@@ -118,7 +106,14 @@ public class MainActivity extends Activity {
             lbl.setPadding(0, 10, 0, 0);
             item.addView(lbl);
 
-            item.setOnClickListener(v -> { styleTop(btnBrowser, false); openUrl(f[3]); });
+            item.setOnClickListener(v -> {
+                if (soundOnly && !f[1].equals("SP") && !f[1].equals("CP") && !f[1].equals("MP")) {
+                    Toast.makeText(this, "Sound Only Mode: Only Audio & Cluster allowed", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                styleTop(btnBrowser, false);
+                openUrl(f[2]);
+            });
             GridLayout.LayoutParams gp = new GridLayout.LayoutParams();
             gp.width = 0;
             gp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f);
@@ -134,13 +129,37 @@ public class MainActivity extends Activity {
         ws.setGeolocationEnabled(true);
         ws.setMediaPlaybackRequiresUserGesture(false);
         ws.setUserAgentString("Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36");
-        web.setWebViewClient(new WebViewClient());
+
+        String adJs = "javascript:(function(){setInterval(function(){var s=document.querySelector('.ytp-ad-skip-button,.ytp-skip-ad-button');if(s)s.click();var a=document.querySelector('.ad-showing video');if(a&&isFinite(a.duration))a.currentTime=a.duration;document.querySelectorAll('ytm-promoted-sparkles-web-renderer,ytm-companion-ad-renderer,.ad-container,#player-ads').forEach(e=>e.style.display='none');},600);})();";
+        web.setWebViewClient(new WebViewClient() { public void onPageFinished(WebView v, String u) { v.loadUrl(adJs); } });
+
+        fullVideoContainer = new FrameLayout(this);
+        fullVideoContainer.setBackgroundColor(Color.BLACK);
+        fullVideoContainer.setVisibility(View.GONE);
+
         web.setWebChromeClient(new WebChromeClient() {
             public void onGeolocationPermissionsShowPrompt(String o, GeolocationPermissions.Callback c) { c.invoke(o, true, false); }
+            public void onShowCustomView(View view, CustomViewCallback cb) {
+                if (customView != null) { cb.onCustomViewHidden(); return; }
+                customView = view; customCallback = cb;
+                fullVideoContainer.addView(view, new FrameLayout.LayoutParams(-1, -1));
+                fullVideoContainer.setVisibility(View.VISIBLE);
+                topBar.setVisibility(View.GONE);
+            }
+            public void onHideCustomView() {
+                if (customView == null) return;
+                fullVideoContainer.removeView(customView);
+                fullVideoContainer.setVisibility(View.GONE);
+                customView = null;
+                if (customCallback != null) customCallback.onCustomViewHidden();
+                topBar.setVisibility(View.VISIBLE);
+            }
         });
+
         web.setVisibility(View.GONE);
         mainCol.addView(web, new LinearLayout.LayoutParams(-1, 0, 1f));
         root.addView(mainCol, new FrameLayout.LayoutParams(-1, -1));
+        root.addView(fullVideoContainer, new FrameLayout.LayoutParams(-1, -1));
 
         showBtn = new TextView(this);
         showBtn.setText("Menu");
@@ -157,50 +176,45 @@ public class MainActivity extends Activity {
         fp.setMargins(0, 14, 14, 0);
         root.addView(showBtn, fp);
 
-        search.setOnEditorActionListener((v, id, ev) -> {
-            String q = search.getText().toString().trim();
-            if (!q.isEmpty()) {
-                styleTop(btnBrowser, false);
-                openUrl(q.contains(".") && !q.contains(" ") ? (q.startsWith("http") ? q : p + q) : p + "www.google" + ".com/search?q=" + q);
-            }
-            return true;
-        });
+        safetyOverlay = new LinearLayout(this);
+        safetyOverlay.setBackgroundColor(Color.parseColor("#EB090B10"));
+        safetyOverlay.setGravity(Gravity.CENTER);
+        safetyOverlay.setPadding(40, 40, 40, 40);
 
-        btnBrowser.setOnClickListener(v -> { styleTop(btnBrowser, true); styleTop(btnCluster, false); web.setVisibility(View.GONE); hub.setVisibility(View.VISIBLE); });
-        btnCluster.setOnClickListener(v -> { styleTop(btnBrowser, false); styleTop(btnCluster, true); openUrl(p + "anshyadavclussterworkdev" + ".netlify.app/"); });
-        btnFull.setOnClickListener(v -> { topBar.setVisibility(View.GONE); showBtn.setVisibility(View.VISIBLE); });
-        showBtn.setOnClickListener(v -> { topBar.setVisibility(View.VISIBLE); showBtn.setVisibility(View.GONE); });
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setGravity(Gravity.CENTER);
+        card.setPadding(44, 44, 44, 44);
+        GradientDrawable cb = new GradientDrawable();
+        cb.setColor(Color.parseColor("#181C24"));
+        cb.setCornerRadius(40f);
+        cb.setStroke(3, Color.parseColor("#FF1744"));
+        card.setBackground(cb);
 
-        setContentView(root);
-    }
+        TextView wTitle = new TextView(this);
+        wTitle.setText("Driver Safety Notice");
+        wTitle.setTextColor(Color.WHITE);
+        wTitle.setTextSize(22f);
+        wTitle.setTypeface(null, Typeface.BOLD);
+        wTitle.setGravity(Gravity.CENTER);
+        card.addView(wTitle);
 
-    void openUrl(String u) { hub.setVisibility(View.GONE); web.setVisibility(View.VISIBLE); web.loadUrl(u); }
+        TextView wDesc = new TextView(this);
+        wDesc.setText("Do not watch video or browse while driving. Select your current mode:");
+        wDesc.setTextColor(Color.parseColor("#CCCCCC"));
+        wDesc.setTextSize(14f);
+        wDesc.setGravity(Gravity.CENTER);
+        wDesc.setPadding(0, 18, 0, 34);
+        card.addView(wDesc);
 
-    TextView topPill(String t, boolean active) {
-        TextView tv = new TextView(this);
-        tv.setText(t);
-        tv.setTextColor(Color.WHITE);
-        tv.setTextSize(13f);
-        tv.setTypeface(null, Typeface.BOLD);
-        tv.setPadding(26, 14, 26, 14);
-        styleTop(tv, active);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-        lp.setMargins(5, 0, 5, 0);
-        tv.setLayoutParams(lp);
-        return tv;
-    }
+        LinearLayout btnRow = new LinearLayout(this);
+        btnRow.setGravity(Gravity.CENTER);
+        TextView btnParked = modeBtn("I am Parked", "#00C853");
+        TextView btnAudio = modeBtn("Sound Only", "#2979FF");
+        btnRow.addView(btnParked); btnRow.addView(btnAudio);
+        card.addView(btnRow);
+        safetyOverlay.addView(card, new LinearLayout.LayoutParams(-1, -2));
+        root.addView(safetyOverlay, new FrameLayout.LayoutParams(-1, -1));
 
-    void styleTop(TextView tv, boolean active) {
-        GradientDrawable g = new GradientDrawable();
-        g.setCornerRadius(45f);
-        g.setColor(Color.parseColor(active ? "#FF1744" : "#26FFFFFF"));
-        tv.setBackground(g);
-    }
-
-    public void onBackPressed() {
-        if (web.getVisibility() == View.VISIBLE) {
-            if (web.canGoBack()) web.goBack();
-            else { web.setVisibility(View.GONE); hub.setVisibility(View.VISIBLE); }
-        } else super.onBackPressed();
-    }
-}
+        btnParked.setOnClickListener(v -> { soundOnly = false; favTitle.setText("Favorites (Parked Mode)"); safetyOverlay.setVisibility(View.GONE); });
+        
